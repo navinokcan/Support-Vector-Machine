@@ -1,9 +1,8 @@
-"""Compare KKTSVM with scikit-learn's SVC (LIBSVM) on held-out test data.
+"""Compare my own KKTSVM with scikit-learn's SVC (LIBSVM) on held-out test data.
 
     python benchmarks/scikit_comparison.py
 
-Prints a markdown table. Both models get the same C, kernel, gamma and stopping tolerance.
-"""
+Prints a markdown table. Both models get the same C, kernel, gamma and stopping tolerance. """
 
 import sys
 import time
