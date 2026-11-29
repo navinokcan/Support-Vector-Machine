@@ -56,9 +56,9 @@ Every training point gets a margin constraint (multiplier $`\alpha_i`$) and a sl
 | Dual feasibility | $`\alpha_i\ge0`$,  $`\mu_i\ge0`$, so $`0\le\alpha_i\le C`$ |
 | Complementary slackness | $`\alpha_i\,[y_i f(x_i)-1+\xi_i]=0`$,  $`\mu_i\xi_i=0`$ |
 
-The problem is convex and the constraints are affine, so these conditions are necessary and sufficient. This means checking them is enough to tell whether a solution is optimal, which is what `kkt_report()` does.
+The problem is convex and the constraints are affine, which means these conditions are necessary and sufficient. This means checking them is enough to tell whether a solution is optimal, which is what my `kkt_report()` does.
 
-Complementary slackness is the part that picks out the support vectors. A multiplier can only be non-zero if its constraint binds, so each point ends up in one of three cases. These are the three legs of the path in the right-hand plot above:
+Complementary slackness is what that picks out the support vectors here. A multiplier can only be non-zero if its constraint binds, so each point ends up in one of three cases. These are the three legs of the path in the right-hand plot above:
 
 | Multiplier | What complementary slackness forces | Meaning |
 |---|---|---|
@@ -91,7 +91,7 @@ I_{\text{low}} = \{t:\alpha_t<C,\ y_t=-1\}\cup\{t:\alpha_t>0,\ y_t=+1\}.
 
 The way I read this is that $`-y_tG_t`$ is the bias that would put point $`t`$ exactly on its margin. Points in $`I_{\text{up}}`$ need $`b`$ to be at least that value, points in $`I_{\text{low}}`$ need it to be at most that value, and the KKT conditions hold exactly when one value of $`b`$ works for every point. So $`m(\alpha)-M(\alpha)`$, the KKT gap, measures how far the current multipliers are from optimal.
 
-I based the solver on SMO. Each pass through the loop in `smo()` (in `svm_kkt.py`):
+I based the solver on SMO. So essentially each pass through the loop in `smo()` (in `svm_kkt.py`) does multiple things.
 
 1. Checks the KKT conditions and picks $`i`$, the point violating them the most.
 2. Picks a partner $`j`$ from the points that violate them together with $`i`$, choosing the one with the biggest guaranteed improvement, $`(\text{violation})^2/(K_{ii}+K_{jj}-2K_{ij})`$. For this I used LIBSVM's second-order rule from Fan, Chen & Lin (2005).
@@ -107,9 +107,9 @@ On the breast cancer data the gap drops below `tol` after 211 iterations, while 
 
 ## Multipliers as shadow prices
 
-This is the part that links back to economics. The KKT conditions come from optimisation (Karush, 1939; Kuhn & Tucker, 1951), but economics is where the multipliers are read as shadow prices: how fast the optimal value changes when a constraint is tightened.
+This is the part that links back to the economics I have studied in my microeconomics module. The KKT conditions come from optimisation (Karush, 1939; Kuhn & Tucker, 1951), but economics is where the multipliers are read as shadow prices which is essentially just how fast the optimal value changes when a constraint is tightened.
 
-For the SVM, suppose point $`i`$ has to reach margin $`r_i`$ instead of 1, and let $`V^\star(r)`$ be the optimal objective. The envelope theorem gives
+For the SVM, suppose point $`i`$ has to reach margin $`r_i`$ instead of 1, and let $`V^\star(r)`$ be the optimal objective. The envelope theorem which I learnt in my Math for Economics module gives
 
 ```math
 \frac{\partial V^\star}{\partial r_i} = \alpha_i ,
@@ -121,7 +121,7 @@ I checked this numerically with `shadow_prices()`. It re-solves the SVM with eac
 
 <p align="center"><img src="figures/shadow_prices.png" width="440" alt="Solver multipliers plotted against finite-difference shadow prices for all 150 points; every point lies on the diagonal."></p>
 
-Building this showed me how much of the maths I had learnt in economics carries over to machine learning because one part of the math also uses the envelope theorem which I learnt in my first year mathematics module.
+Building this showed me how much of the maths I had learnt in economics carries over to machine learning.
 
 ## Comparing with scikit-learn
 
@@ -135,7 +135,7 @@ I compared my SVM with scikit-learn's `SVC` using `benchmarks/scikit_comparison.
 | breast cancer | linear | 398 | 0.953 / 0.953 | 100% | 27 / 27 | yes | 6.4e-03 | 956 / 903 | 42 / 3 |
 | digits 3 vs 8 | rbf | 249 | 1.000 / 1.000 | 100% | 107 / 107 | yes | 3.7e-04 | 209 / 199 | 10 / 2 |
 
-They agree on every prediction and pick the same support vectors on all five datasets. The decision values differ by a few multiples of `tol`, which makes sense because both solvers stop once the KKT gap is under `tol` rather than at the exact optimum. At `tol=1e-6` they agree to within $`10^{-4}`$, and the tests check this. The iteration counts are close because I used the same pair-selection rule as LIBSVM. LIBSVM is still about 3 to 20 times faster, since it is compiled C++ and uses a shrinking heuristic, while mine is a Python loop.
+They agree on every prediction and pick the same support vectors on all five datasets. The decision values differ by a few multiples of `tol`, which makes sense because both solvers stop once the KKT gap is under `tol` rather than at the exact optimum. At `tol=1e-6` they agree to within $`10^{-4}`$, and the tests check this. The iteration counts are close because I used the same pair-selection rule as LIBSVM. LIBSVM is still about 3 to 20 times faster, which I expected because it is compiled in C++ and uses a shrinking heuristic, while mine is a Python loop.
 
 ## What is in the repo
 
@@ -149,4 +149,4 @@ figures/                         Images used in this README
 
 ## Limitations
 
-I only implemented binary classification, so for more than two classes it would need to be wrapped in a one-vs-one or one-vs-rest scheme. I also store the full $`n\times n`$ kernel matrix, which is fine up to a few thousand points. And it is slower than LIBSVM, which caches kernel columns and skips points that are unlikely to change.
+I only implemented binary classification, so for more than two classes it would need to be wrapped in a one-vs-one or one-vs-rest scheme. I also store the full $`n\times n`$ kernel matrix, which is fine up to a few thousand points. It is also slower than LIBSVM, which caches kernel columns and skips points that are unlikely to change.
