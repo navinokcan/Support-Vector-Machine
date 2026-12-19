@@ -1,26 +1,4 @@
-"""This is the code where I built a soft-margin support vector machine whose training is driven by the KKT conditions.
-
-Primal problem (r_i = 1 for the usual SVM; other values are used for the shadow-price check):
-
-    min_{w, b, xi}  1/2 ||w||^2 + C * sum_i xi_i
-    s.t.            y_i f(x_i) >= r_i - xi_i,   xi_i >= 0,      f(x) = w.phi(x) + b
-
-Dual problem, written as a minimisation:
-
-    min_alpha  F(alpha) = 1/2 alpha^T Q alpha - r^T alpha,   Q_ij = y_i y_j K(x_i, x_j)
-    s.t.       sum_i y_i alpha_i = 0,   0 <= alpha_i <= C
-
-KKT conditions in "gap" form taking inspiration from Keerthi et al., 2001. Let G = Q alpha - r be the gradient and
-
-    I_up  = {t : alpha_t < C, y_t = +1}  U  {t : alpha_t > 0, y_t = -1}
-    I_low = {t : alpha_t < C, y_t = -1}  U  {t : alpha_t > 0, y_t = +1}
-
-Each point t "asks for" the bias -y_t G_t, which is the bias that would put it exactly on its margin.
-Points in I_up need b at least that large, points in I_low need b at most that large, so
-
-    alpha is optimal  <=>  m(alpha) = max_{I_up} -y_t G_t  <=  min_{I_low} -y_t G_t = M(alpha).
-
-m - M is the KKT gap. The solver (SMO) uses it to pick which two multipliers to update,to decide when to stop, and to read off the bias b. """
+"""This is the code where I built a soft-margin support vector machine whose training is driven by the KKT conditions. """
 
 import warnings
 
@@ -56,13 +34,13 @@ def smo(K, y, C, tol=1e-3, r=None, max_iter=100_000):
             warnings.warn(f"SMO hit max_iter={max_iter} with KKT gap {m - M:.2e} > tol={tol}")
             break
 
-        # 2. Choose the partner j among the points that violate the KKT conditions together with i. Taking j = argmin of score over I_low would give the "maximal violating pair"; LIBSVM's second-order rule instead picks the j with the largest guaranteed decrease of F, violation^2 / curvature (Fan, Chen & Lin, 2005).
+        # 2. Choose the partner j among the points that violate the KKT conditions together with i. Taking j = argmin of score over I_low would give the "maximal violating pair" while LIBSVM's second-order rule instead picks the j with the largest guaranteed decrease of F, violation^2 / curvature (Fan, Chen & Lin, 2005).
         cand = np.flatnonzero(low & (score < m))
         violation = m - score[cand]
         curvature = np.maximum(diag[i] + diag[cand] - 2 * K[i, cand], 1e-12)
         j = cand[np.argmax(violation**2 / curvature)]
 
-        # 3. Move along d_i = y_i, d_j = -y_j (this keeps sum_i y_i alpha_i = 0). 
+        # 3. Move along d_i = y_i, d_j = -y_j 
         a = max(diag[i] + diag[j] - 2 * K[i, j], 1e-12)
         room_i = C - alpha[i] if y[i] > 0 else alpha[i]
         room_j = C - alpha[j] if y[j] < 0 else alpha[j]
@@ -70,10 +48,10 @@ def smo(K, y, C, tol=1e-3, r=None, max_iter=100_000):
         alpha[i] = (C if y[i] > 0 else 0.0) if t == room_i else alpha[i] + y[i] * t
         alpha[j] = (C if y[j] < 0 else 0.0) if t == room_j else alpha[j] - y[j] * t
 
-        # 4. Update the gradient: G += Q[:, i] * y_i t - Q[:, j] * y_j t = t * y * (K_i - K_j).
+        # 4. Update the gradient
         G += t * y * (K[:, i] - K[:, j])
 
-    # 5. The bias is the KKT multiplier of sum_i y_i alpha_i = 0. For a point strictly inside the box (on the margin) complementary slackness gives b = -y_i G_i exactly.
+    # 5. The bias is the KKT multiplier of sum_i y_i alpha_i = 0. For a point strictly inside the box (on the margin) complementary slackness gives b = -y_i G_i exactly so this works
     free = (alpha > 0) & (alpha < C)
     b = score[free].mean() if free.any() else 0.5 * (m + M)
     return alpha, b, {"n_iter": it, "kkt_gap": np.array(gaps), "dual_objective": np.array(duals)}
@@ -164,11 +142,11 @@ def kkt_report(model, X, y):
 
 
 def shadow_prices(model, X, y, h=1e-4, tol=1e-10):
-    """Check the envelope theorem: dV*/dr_i = alpha_i.
+    """Check the envelope theorem: dV*/dr_i = alpha_i, which is another math formula I learnt in math for economics, and applied in microeconomics
 
     V*(r) is the optimal objective when point i must reach margin r_i. Re-solving with each r_i
     nudged by +-h gives a finite-difference derivative to compare with the multiplier alpha_i.
-    Returns (alpha, dV_dr), both of shape (n,). """
+    Returns (alpha, dV_dr), both of which have the shape (n,) """
     X = np.asarray(X, dtype=float)
     y_pm = model._labels(y)
     K = model._kernel(X, X)
@@ -176,7 +154,7 @@ def shadow_prices(model, X, y, h=1e-4, tol=1e-10):
 
     def optimal_value(r):
         _, _, info = smo(K, y_pm, model.C, tol, r=r, max_iter=10 * model.max_iter)
-        return info["dual_objective"][-1]  # strong duality: optimal dual = optimal primal
+        return info["dual_objective"][-1]  
 
     alpha, _, _ = smo(K, y_pm, model.C, tol, max_iter=10 * model.max_iter)
     dV = np.empty(n)
