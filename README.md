@@ -149,4 +149,4 @@ figures/                         Images used in this README
 
 ## Limitations
 
-I only implemented binary classification, so for more than two classes it would need to be wrapped in a one-vs-one or one-vs-rest scheme. I also store the full $`n\times n`$ kernel matrix, which is fine up to a few thousand points. It is also slower than LIBSVM, which caches kernel columns and skips points that are unlikely to change.
+I only implemented binary classification, so for more than two classes it would need to be wrapped in a one-vs-one or one-vs-rest scheme. I also store the full $`n\times n`$ kernel matrix, which should be fine up to a few thousand points but probably will not work / be much slower for larger models so it is something I have to look at in the future. It is also slower than LIBSVM, which caches kernel columns and skips points that are unlikely to change.
